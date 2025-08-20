@@ -213,24 +213,29 @@ class MockMinesweeperLLMClient:
                     print("*** Mock LLM hit a mine and lost! ***")
                 break
             
-            # Get move from mock LLM
+            # Get move from mock LLM with error handling
             move_str = self.get_mock_llm_move(board)
             print(f"Mock LLM move: {move_str}")
             
-            # Parse move
+            # Parse move with validation
             if move_str.startswith("open "):
                 action = "open"
                 coord_str = move_str[5:]
             elif move_str.startswith("flag "):
                 action = "flag"
                 coord_str = move_str[5:]
+            elif move_str.startswith("unflag "):
+                action = "unflag"
+                coord_str = move_str[7:]
             else:
-                print("Invalid move format")
+                print(f"❌ Invalid move format from mock LLM: {move_str}")
+                print("Mock LLM should provide moves in format: 'action row,col'")
                 break
             
             coords = self.parse_coordinates(coord_str)
             if not coords:
-                print("Invalid coordinates")
+                print(f"❌ Invalid coordinates from mock LLM: {coord_str}")
+                print("Coordinates should be in format 'row,col' with values 0-8")
                 break
             
             row, col = coords
@@ -252,7 +257,9 @@ class MockMinesweeperLLMClient:
                 break
             
             if not response.get("success", False):
-                print(f"Server rejected move: {response.get('message', 'Unknown error')}")
+                error_msg = response.get('message', 'Unknown error')
+                print(f"❌ Server rejected move: {error_msg}")
+                print("Mock LLM made an invalid game move (this shouldn't happen often)")
                 break
             
             self.move_count += 1

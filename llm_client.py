@@ -334,24 +334,83 @@ What's your next move?"""
                     print("💡 Check your API keys, model name, and network connection.")
                     return
             
-            action, coords = self.parse_move(move_str)
-            if not action or not coords:
-                print(f"Invalid move format from LLM: {move_str}")
-                print("This indicates a parsing issue, not an LLM failure. Ending game.")
-                break
+            # Parse and validate move with retry for invalid moves
+            action, coords = None, None
+            move_attempts = 0
+            max_move_attempts = 20
+            
+            while move_attempts < max_move_attempts:
+                action, coords = self.parse_move(move_str)
+                
+                if not action or not coords:
+                    move_attempts += 1
+                    print(f"❌ Invalid move format: '{move_str}'")
+                    
+                    if move_attempts < max_move_attempts:
+                        print(f"🔄 Asking LLM to correct the move (attempt {move_attempts + 1}/{max_move_attempts})")
+                        
+                        # Add error feedback to conversation history
+                        error_feedback = f"Your last move '{move_str}' was invalid. Please provide a valid move in the format 'MOVE: open <row>,<col>' or 'MOVE: flag <row>,<col>' or 'MOVE: unflag <row>,<col>' where row and col are numbers from 0-8."
+                        self.conversation_history.append({"role": "user", "content": error_feedback})
+                        
+                        # Get corrected move
+                        move_str = self.get_llm_move(board, response)
+                        if not move_str:
+                            print("❌ LLM failed to provide corrected move")
+                            break
+                    else:
+                        print(f"❌ LLM provided invalid moves {max_move_attempts} times. Ending game.")
+                        return
+                else:
+                    if move_attempts > 0:
+                        print(f"✅ LLM provided valid move after correction")
+                    break
             
             row, col = coords
             print(f"Executing: {action} at ({row},{col})")
             
-            # Send move to server
-            response = self.send_request({"action": action, "row": row, "col": col})
-            if not response:
-                print("Failed to communicate with server")
-                break
+            # Send move to server and handle server rejections
+            server_attempts = 0
+            max_server_attempts = 3
             
-            if not response.get("success", False):
-                print(f"Server rejected move: {response.get('message', 'Unknown error')}")
-                break
+            while server_attempts < max_server_attempts:
+                response = self.send_request({"action": action, "row": row, "col": col})
+                if not response:
+                    print("Failed to communicate with server")
+                    return
+                
+                if response.get("success", False):
+                    if server_attempts > 0:
+                        print(f"✅ Move accepted after correction")
+                    break
+                else:
+                    server_attempts += 1
+                    error_msg = response.get('message', 'Unknown error')
+                    print(f"❌ Server rejected move: {error_msg}")
+                    
+                    if server_attempts < max_server_attempts:
+                        print(f"🔄 Asking LLM to try a different move (attempt {server_attempts + 1}/{max_server_attempts})")
+                        
+                        # Add server rejection feedback to conversation
+                        rejection_feedback = f"The server rejected your move '{action} {row},{col}' with error: {error_msg}. Please choose a different valid move."
+                        self.conversation_history.append({"role": "user", "content": rejection_feedback})
+                        
+                        # Get new move
+                        move_str = self.get_llm_move(board, response)
+                        if not move_str:
+                            print("❌ LLM failed to provide alternative move")
+                            return
+                        
+                        action, coords = self.parse_move(move_str)
+                        if not action or not coords:
+                            print(f"❌ LLM provided invalid format again: {move_str}")
+                            continue
+                        
+                        row, col = coords
+                        print(f"Trying alternative move: {action} at ({row},{col})")
+                    else:
+                        print(f"❌ Server rejected {max_server_attempts} moves. Ending game.")
+                        return
             
             self.move_count += 1
             time.sleep(1)  # Small delay to make it easier to follow

@@ -68,6 +68,13 @@ python llm_client.py claude-3-sonnet-20240229
 python llm_client.py gpt-4
 ```
 
+The LLM client includes robust error handling:
+- **API failures**: 3 retry attempts with 10-second delays
+- **Invalid moves**: Automatic correction requests with feedback
+- **Server rejections**: Alternative move requests with context
+- **Intelligent classification**: Temporary vs configuration issues
+- **Graceful recovery**: No fatal errors for recoverable mistakes
+
 **With mock LLM (for testing without API keys):**
 ```bash
 python mock_llm_client.py gpt-4-simulation
@@ -77,7 +84,16 @@ python mock_llm_client.py gpt-4-simulation
 
 - **server.py**: Game logic, mine placement, flood-fill, client handling
 - **cli_client.py**: Human interface with command parsing
-- **llm_client.py**: Autonomous LLM player with litellm integration
+- **llm_client.py**: Autonomous LLM player with litellm integration and retry logic
 - **mock_llm_client.py**: Mock LLM player for testing without API keys
+
+## Features
+
+- **Conversational gameplay**: LLMs provide reasoning for each move
+- **Dual display formats**: Compact ASCII grid + detailed coordinates
+- **Robust error handling**: API retries + invalid move recovery with feedback
+- **Complete flag management**: Flag, unflag, and toggle operations
+- **Clean ASCII symbols**: Terminal-friendly display (no Unicode issues)
+- **Multi-client support**: Server handles concurrent games
 
 The server handles multiple concurrent clients and maintains separate game states for each connection.
