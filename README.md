@@ -14,18 +14,18 @@ The board is displayed in grid format with coordinates:
 
 ```
    0   1   2
-0  🟦  🟦  🟦
-1  🟦  1️⃣  🟦
-2  🟦  🟦  🟦
+0  .   .   .
+1  .   1   .
+2  .   .   .
 ```
 
 ## Symbols
 
-- 🟦 = Unrevealed cell
-- 🚩 = Flagged cell
-- ⬜ = Revealed empty cell (0 adjacent mines)
-- 1️⃣-8️⃣ = Revealed numbered cells
-- 💣 = Mine (shown when game ends)
+- . = Unrevealed cell
+- F = Flagged cell
+- (space) = Revealed empty cell (0 adjacent mines)
+- 1-8 = Revealed numbered cells
+- * = Mine (shown when game ends)
 
 ## Installation
 

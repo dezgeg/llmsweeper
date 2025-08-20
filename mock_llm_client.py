@@ -69,10 +69,10 @@ class MockMinesweeperLLMClient:
                 cell = board[r][c]
                 
                 # Skip already processed cells
-                if cell in ["🚩", "💣"] or (r, c) in self.opened_cells:
+                if cell in ["F", "*"] or (r, c) in self.opened_cells:
                     continue
                 
-                if cell == "🟦":  # Unrevealed cell
+                if cell == ".":  # Unrevealed cell
                     # Check if it's next to a revealed number
                     adjacent_info = self.get_adjacent_info(board, r, c)
                     
@@ -97,7 +97,7 @@ class MockMinesweeperLLMClient:
         # Fallback: try any unrevealed cell
         for r in range(len(board)):
             for c in range(len(board[r])):
-                if board[r][c] == "🟦":
+                if board[r][c] == ".":
                     return f"open {r},{c}"
         
         return "open 0,0"  # Last resort
@@ -115,14 +115,14 @@ class MockMinesweeperLLMClient:
                     cell = board[nr][nc]
                     
                     # If adjacent to a revealed number, it might be safe
-                    if cell in ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣"]:
+                    if cell in ["1", "2", "3", "4", "5", "6", "7", "8"]:
                         # Simple heuristic: lower numbers are safer
-                        number = int(cell[0])
+                        number = int(cell)
                         if number <= 2:
                             info['safe_indicators'] += 1
                         elif number >= 6:
                             info['mine_indicators'] += 1
-                    elif cell == "⬜":  # Adjacent to empty space is usually safe
+                    elif cell == " ":  # Adjacent to empty space is usually safe
                         info['safe_indicators'] += 2
         
         return info
@@ -165,9 +165,9 @@ class MockMinesweeperLLMClient:
             
             if game_over:
                 if won:
-                    print("🎉 MOCK LLM WON THE GAME! 🎉")
+                    print("*** MOCK LLM WON THE GAME! ***")
                 else:
-                    print("💥 Mock LLM hit a mine and lost!")
+                    print("*** Mock LLM hit a mine and lost! ***")
                 break
             
             # Get move from mock LLM

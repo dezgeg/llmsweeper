@@ -103,17 +103,16 @@ class MinesweeperGame:
             row = []
             for c in range(self.width):
                 if self.flagged[r][c]:
-                    row.append("🚩")
+                    row.append("F")
                 elif not self.revealed[r][c]:
-                    row.append("🟦")
+                    row.append(".")
                 elif self.board[r][c] == -1:
-                    row.append("💣")
+                    row.append("*")
                 elif self.board[r][c] == 0:
-                    row.append("⬜")
+                    row.append(" ")
                 else:
-                    # Number emojis for 1-8
-                    numbers = ["0️⃣", "1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣"]
-                    row.append(numbers[self.board[r][c]])
+                    # Numbers 1-8
+                    row.append(str(self.board[r][c]))
             board_display.append(row)
         return board_display
 

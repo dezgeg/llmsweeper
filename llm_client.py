@@ -58,11 +58,11 @@ class MinesweeperLLMClient:
         system_prompt = """You are playing Minesweeper. The board is a 9x9 grid with 10 hidden mines.
 
 Board symbols:
-- 🟦 = Unrevealed cell
-- 🚩 = Flagged cell (you think there's a mine)
-- ⬜ = Revealed empty cell (0 adjacent mines)
-- 1️⃣-8️⃣ = Revealed numbered cell (shows count of adjacent mines)
-- 💣 = Mine (only visible when game ends)
+- . = Unrevealed cell
+- F = Flagged cell (you think there's a mine)
+- (space) = Revealed empty cell (0 adjacent mines)
+- 1-8 = Revealed numbered cell (shows count of adjacent mines)
+- * = Mine (only visible when game ends)
 
 Rules:
 1. Opening a cell with a mine ends the game (loss)
@@ -156,9 +156,9 @@ Move #{self.move_count + 1}. What's your next move?"""
             
             if game_over:
                 if won:
-                    print("🎉 LLM WON THE GAME! 🎉")
+                    print("*** LLM WON THE GAME! ***")
                 else:
-                    print("💥 LLM hit a mine and lost!")
+                    print("*** LLM hit a mine and lost! ***")
                 break
             
             # Get move from LLM

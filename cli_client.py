@@ -91,9 +91,9 @@ class MinesweeperCLIClient:
                         self.display_board(response["board"])
                         if response.get("game_over"):
                             if response.get("won"):
-                                print("🎉 Congratulations! You won!")
+                                print("*** Congratulations! You won! ***")
                             else:
-                                print("💥 Game Over! You hit a mine!")
+                                print("*** Game Over! You hit a mine! ***")
                 elif command == "new":
                     response = self.send_request({"action": "new_game"})
                     if response:
@@ -110,9 +110,9 @@ class MinesweeperCLIClient:
                                 self.display_board(response["board"])
                                 if response.get("game_over"):
                                     if response.get("won"):
-                                        print("🎉 Congratulations! You won!")
+                                        print("*** Congratulations! You won! ***")
                                     else:
-                                        print("💥 Game Over! You hit a mine!")
+                                        print("*** Game Over! You hit a mine! ***")
                             else:
                                 print(f"Error: {response.get('message', 'Invalid move')}")
                         else:
