@@ -49,7 +49,8 @@ python cli_client.py
 
 Commands:
 - `open <row>,<col>` - Open a cell (e.g., `open 1,2`)
-- `flag <row>,<col>` - Flag/unflag a cell (e.g., `flag 3,4`)
+- `flag <row>,<col>` - Flag a cell (e.g., `flag 3,4`)
+- `unflag <row>,<col>` - Unflag a cell (e.g., `unflag 3,4`)
 - `board` - Show current board
 - `new` - Start new game
 - `quit` - Exit

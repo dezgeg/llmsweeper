@@ -75,11 +75,14 @@ Please analyze the board and provide your reasoning, then make your move.
 
 Your response should have this format:
 REASONING: [Explain your analysis of the current board state and strategy]
-MOVE: [Either "open <row>,<col>" or "flag <row>,<col>"]
+MOVE: [Either "open <row>,<col>", "flag <row>,<col>", or "unflag <row>,<col>"]
 
-Example:
+Examples:
 REASONING: I can see a 1 at position (2,3) with only one unrevealed neighbor at (1,3), so that must be a mine. I should flag it.
 MOVE: flag 1,3
+
+REASONING: I previously flagged (4,5) but now I see it's actually safe based on new information. I should unflag it.
+MOVE: unflag 4,5
 
 Choose coordinates from 0-8 for both row and column."""
 
@@ -198,7 +201,7 @@ What's your next move?"""
         response_lower = response_text.lower()
         import re
         
-        # Look for "open X,Y" or "flag X,Y" patterns
+        # Look for "open X,Y", "flag X,Y", or "unflag X,Y" patterns
         open_match = re.search(r'open\s+(\d),(\d)', response_lower)
         if open_match:
             move = f"open {open_match.group(1)},{open_match.group(2)}"
@@ -209,6 +212,12 @@ What's your next move?"""
         if flag_match:
             move = f"flag {flag_match.group(1)},{flag_match.group(2)}"
             print(f"Found flag command: {move}")
+            return move
+            
+        unflag_match = re.search(r'unflag\s+(\d),(\d)', response_lower)
+        if unflag_match:
+            move = f"unflag {unflag_match.group(1)},{unflag_match.group(2)}"
+            print(f"Found unflag command: {move}")
             return move
         
         print("Could not extract move from response")
@@ -228,6 +237,11 @@ What's your next move?"""
             coords = self.parse_coordinates(coord_str)
             if coords:
                 return "flag", coords
+        elif move_str.startswith("unflag "):
+            coord_str = move_str[7:]
+            coords = self.parse_coordinates(coord_str)
+            if coords:
+                return "unflag", coords
         
         return None, None
     

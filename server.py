@@ -89,12 +89,29 @@ class MinesweeperGame:
         return {"success": True, "game_over": False, "won": False}
     
     def flag_cell(self, row, col):
-        """Toggle flag on a cell"""
+        """Flag a cell (or toggle if already flagged)"""
         if self.game_over or self.revealed[row][col]:
             return {"success": False, "message": "Cannot flag revealed cell"}
         
-        self.flagged[row][col] = not self.flagged[row][col]
-        return {"success": True}
+        if self.flagged[row][col]:
+            # Already flagged, unflag it
+            self.flagged[row][col] = False
+            return {"success": True, "message": "Cell unflagged"}
+        else:
+            # Not flagged, flag it
+            self.flagged[row][col] = True
+            return {"success": True, "message": "Cell flagged"}
+    
+    def unflag_cell(self, row, col):
+        """Explicitly unflag a cell"""
+        if self.game_over or self.revealed[row][col]:
+            return {"success": False, "message": "Cannot unflag revealed cell"}
+        
+        if not self.flagged[row][col]:
+            return {"success": False, "message": "Cell is not flagged"}
+        
+        self.flagged[row][col] = False
+        return {"success": True, "message": "Cell unflagged"}
     
     def get_board_state(self):
         """Get current board state for display"""
@@ -163,6 +180,11 @@ class MinesweeperServer:
         elif action == 'flag':
             row, col = request['row'], request['col']
             result = game.flag_cell(row, col)
+            result['board'] = game.get_board_state()
+            return result
+        elif action == 'unflag':
+            row, col = request['row'], request['col']
+            result = game.unflag_cell(row, col)
             result['board'] = game.get_board_state()
             return result
         elif action == 'new_game':

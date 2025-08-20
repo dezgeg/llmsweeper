@@ -84,8 +84,21 @@ class MockMinesweeperLLMClient:
                     else:
                         random_moves.append((r, c))
         
+        # Check for unflag opportunities (flagged cells that might be safe now)
+        unflag_moves = []
+        for r in range(len(board)):
+            for c in range(len(board[r])):
+                if board[r][c] == "F" and (r, c) in self.flagged_cells:
+                    # Simple heuristic: if we have many flags, consider unflagging some
+                    if len(self.flagged_cells) > 5:
+                        unflag_moves.append((r, c))
+        
         # Choose move based on priority and generate reasoning
-        if safe_moves:
+        if unflag_moves and random.random() < 0.2:  # 20% chance to unflag if we have too many flags
+            r, c = random.choice(unflag_moves)
+            reasoning = f"I have flagged many cells. Reconsidering ({r},{c}) - it might actually be safe. Let me unflag it for now."
+            move = f"unflag {r},{c}"
+        elif safe_moves:
             r, c = random.choice(safe_moves)
             reasoning = f"I found a relatively safe cell at ({r},{c}) based on adjacent number analysis. It's next to revealed numbers that suggest lower mine probability."
             move = f"open {r},{c}"

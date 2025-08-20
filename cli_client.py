@@ -67,11 +67,12 @@ class MinesweeperCLIClient:
         
         print("Welcome to Minesweeper!")
         print("Commands:")
-        print("  open <row>,<col>  - Open a cell (e.g., 'open 1,2')")
-        print("  flag <row>,<col>  - Flag/unflag a cell (e.g., 'flag 3,4')")
-        print("  board            - Show current board")
-        print("  new              - Start new game")
-        print("  quit             - Exit game")
+        print("  open <row>,<col>   - Open a cell (e.g., 'open 1,2')")
+        print("  flag <row>,<col>   - Flag a cell (e.g., 'flag 3,4')")
+        print("  unflag <row>,<col> - Unflag a cell (e.g., 'unflag 3,4')")
+        print("  board             - Show current board")
+        print("  new               - Start new game")
+        print("  quit              - Exit game")
         print()
         
         # Get initial board
@@ -134,6 +135,23 @@ class MinesweeperCLIClient:
                             print("Failed to communicate with server")
                     else:
                         print("Invalid coordinates. Use format: flag <row>,<col>")
+                elif command.startswith("unflag "):
+                    coord_str = command[7:]
+                    coords = self.parse_coordinates(coord_str)
+                    if coords:
+                        row, col = coords
+                        response = self.send_request({"action": "unflag", "row": row, "col": col})
+                        if response:
+                            if response.get("success"):
+                                self.display_board(response["board"])
+                                if response.get("message"):
+                                    print(response["message"])
+                            else:
+                                print(f"Error: {response.get('message', 'Invalid move')}")
+                        else:
+                            print("Failed to communicate with server")
+                    else:
+                        print("Invalid coordinates. Use format: unflag <row>,<col>")
                 else:
                     print("Unknown command. Type 'quit' to exit.")
         
