@@ -54,7 +54,7 @@ class MockMinesweeperLLMClient:
         return board_str.strip()
     
     def get_mock_llm_move(self, board):
-        """Simulate LLM decision making with simple heuristics"""
+        """Simulate LLM decision making with simple heuristics and reasoning"""
         # Strategy: 
         # 1. Look for safe cells next to revealed numbers
         # 2. Flag obvious mines
@@ -63,6 +63,7 @@ class MockMinesweeperLLMClient:
         safe_moves = []
         flag_moves = []
         random_moves = []
+        reasoning = ""
         
         for r in range(len(board)):
             for c in range(len(board[r])):
@@ -83,24 +84,39 @@ class MockMinesweeperLLMClient:
                     else:
                         random_moves.append((r, c))
         
-        # Choose move based on priority
+        # Choose move based on priority and generate reasoning
         if safe_moves:
             r, c = random.choice(safe_moves)
-            return f"open {r},{c}"
+            reasoning = f"I found a relatively safe cell at ({r},{c}) based on adjacent number analysis. It's next to revealed numbers that suggest lower mine probability."
+            move = f"open {r},{c}"
         elif flag_moves and len(flag_moves) <= 3:  # Don't flag too many
             r, c = random.choice(flag_moves)
-            return f"flag {r},{c}"
+            reasoning = f"Cell ({r},{c}) appears to be a mine based on adjacent high numbers. I should flag it to mark it as dangerous."
+            move = f"flag {r},{c}"
         elif random_moves:
             r, c = random.choice(random_moves)
-            return f"open {r},{c}"
+            reasoning = f"No obvious safe or dangerous cells detected. Making an educated guess by opening ({r},{c}) - it's in an area with less revealed information."
+            move = f"open {r},{c}"
+        else:
+            # Fallback: try any unrevealed cell
+            for r in range(len(board)):
+                for c in range(len(board[r])):
+                    if board[r][c] == ".":
+                        reasoning = f"Limited options remaining. Opening ({r},{c}) as a last resort move."
+                        move = f"open {r},{c}"
+                        break
+            else:
+                reasoning = "No valid moves available. This shouldn't happen in a normal game."
+                move = "open 0,0"  # Last resort
         
-        # Fallback: try any unrevealed cell
-        for r in range(len(board)):
-            for c in range(len(board[r])):
-                if board[r][c] == ".":
-                    return f"open {r},{c}"
+        # Format as conversational response
+        response = f"REASONING: {reasoning}\nMOVE: {move}"
+        print(f"\n🤖 Mock LLM Response:")
+        print("-" * 50)
+        print(response)
+        print("-" * 50)
         
-        return "open 0,0"  # Last resort
+        return move
     
     def get_adjacent_info(self, board, row, col):
         """Analyze adjacent cells for decision making"""

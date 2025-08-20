@@ -19,6 +19,7 @@ class MinesweeperLLMClient:
         self.sock = None
         self.move_count = 0
         self.max_moves = 100  # Prevent infinite loops
+        self.conversation_history = []  # Track the conversation
     
     def connect(self):
         """Connect to the minesweeper server"""
@@ -52,10 +53,10 @@ class MinesweeperLLMClient:
         return board_str.strip()
     
     def get_llm_move(self, board, game_state):
-        """Get next move from LLM"""
+        """Get next move from LLM with reasoning"""
         board_display = self.format_board_for_llm(board)
         
-        system_prompt = """You are playing Minesweeper. The board is a 9x9 grid with 10 hidden mines.
+        system_prompt = """You are an expert Minesweeper player. You'll be playing a 9x9 grid with 10 hidden mines.
 
 Board symbols:
 - . = Unrevealed cell
@@ -70,29 +71,48 @@ Rules:
 3. You win by revealing all non-mine cells
 4. You can flag cells you think contain mines
 
-Your response must be EXACTLY in one of these formats:
-- "open <row>,<col>" (e.g., "open 4,5")
-- "flag <row>,<col>" (e.g., "flag 2,3")
+Please analyze the board and provide your reasoning, then make your move.
 
-Choose coordinates from 0-8 for both row and column.
-Be strategic: use numbers to deduce mine locations, flag suspected mines, and open safe cells."""
+Your response should have this format:
+REASONING: [Explain your analysis of the current board state and strategy]
+MOVE: [Either "open <row>,<col>" or "flag <row>,<col>"]
 
-        user_prompt = f"""Current board state:
+Example:
+REASONING: I can see a 1 at position (2,3) with only one unrevealed neighbor at (1,3), so that must be a mine. I should flag it.
+MOVE: flag 1,3
+
+Choose coordinates from 0-8 for both row and column."""
+
+        # Build conversation messages
+        messages = [{"role": "system", "content": system_prompt}]
+        
+        # Add conversation history
+        for entry in self.conversation_history:
+            messages.append(entry)
+        
+        # Add current board state
+        if self.move_count == 0:
+            current_prompt = f"""Here's the initial board state. Let's start playing!
+
+Current board:
 {board_display}
 
-Move #{self.move_count + 1}. What's your next move?"""
+What's your first move?"""
+        else:
+            current_prompt = f"""Current board state after move #{self.move_count}:
+{board_display}
+
+What's your next move?"""
+        
+        messages.append({"role": "user", "content": current_prompt})
 
         try:
             print(f"DEBUG: Calling LLM with model: {self.model_name}")
-            print(f"DEBUG: System prompt length: {len(system_prompt)}")
-            print(f"DEBUG: User prompt length: {len(user_prompt)}")
+            print(f"DEBUG: Conversation length: {len(messages)} messages")
             
             response = completion(
                 model=self.model_name,
-                messages=[
-                    {"role": "system", "content": system_prompt},
-                    {"role": "user", "content": user_prompt}
-                ]
+                messages=messages
             )
             
             print(f"DEBUG: Raw response: {response}")
@@ -134,8 +154,24 @@ Move #{self.move_count + 1}. What's your next move?"""
                 print("DEBUG: Content is None!")
                 return None
             
-            move = content.strip().lower()
-            print(f"LLM move: {move}")
+            # Parse the response to extract reasoning and move
+            response_text = content.strip()
+            print(f"\n🤖 LLM Response:")
+            print("-" * 50)
+            print(response_text)
+            print("-" * 50)
+            
+            # Extract move from response
+            move = self.extract_move_from_response(response_text)
+            
+            # Add to conversation history
+            self.conversation_history.append({"role": "user", "content": current_prompt})
+            self.conversation_history.append({"role": "assistant", "content": response_text})
+            
+            # Keep conversation history manageable (last 10 exchanges)
+            if len(self.conversation_history) > 20:
+                self.conversation_history = self.conversation_history[-20:]
+            
             return move
             
         except Exception as e:
@@ -145,6 +181,38 @@ Move #{self.move_count + 1}. What's your next move?"""
             print(f"DEBUG: Full traceback:")
             traceback.print_exc()
             return None
+    
+    def extract_move_from_response(self, response_text):
+        """Extract move command from LLM response"""
+        lines = response_text.split('\n')
+        
+        # Look for MOVE: line
+        for line in lines:
+            line = line.strip()
+            if line.lower().startswith('move:'):
+                move = line[5:].strip().lower()
+                print(f"Extracted move: {move}")
+                return move
+        
+        # Fallback: look for open/flag commands anywhere in response
+        response_lower = response_text.lower()
+        import re
+        
+        # Look for "open X,Y" or "flag X,Y" patterns
+        open_match = re.search(r'open\s+(\d),(\d)', response_lower)
+        if open_match:
+            move = f"open {open_match.group(1)},{open_match.group(2)}"
+            print(f"Found open command: {move}")
+            return move
+            
+        flag_match = re.search(r'flag\s+(\d),(\d)', response_lower)
+        if flag_match:
+            move = f"flag {flag_match.group(1)},{flag_match.group(2)}"
+            print(f"Found flag command: {move}")
+            return move
+        
+        print("Could not extract move from response")
+        return None
     
     def parse_move(self, move_str):
         """Parse LLM move string into action and coordinates"""
