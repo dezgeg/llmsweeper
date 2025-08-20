@@ -1,0 +1,241 @@
+#!/usr/bin/env python3
+"""
+Mock LLM Minesweeper Client
+Simulates LLM behavior for testing when litellm is not available
+"""
+
+import socket
+import json
+import sys
+import argparse
+import time
+import random
+
+class MockMinesweeperLLMClient:
+    def __init__(self, model_name, host='localhost', port=8888):
+        self.model_name = model_name
+        self.host = host
+        self.port = port
+        self.sock = None
+        self.move_count = 0
+        self.max_moves = 50
+        self.opened_cells = set()
+        self.flagged_cells = set()
+    
+    def connect(self):
+        """Connect to the minesweeper server"""
+        try:
+            self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            self.sock.connect((self.host, self.port))
+            print(f"Connected to minesweeper server at {self.host}:{self.port}")
+            return True
+        except Exception as e:
+            print(f"Failed to connect: {e}")
+            return False
+    
+    def send_request(self, request):
+        """Send request to server and get response"""
+        try:
+            self.sock.send(json.dumps(request).encode('utf-8'))
+            response = self.sock.recv(4096).decode('utf-8')
+            return json.loads(response)
+        except Exception as e:
+            print(f"Communication error: {e}")
+            return None
+    
+    def format_board_for_display(self, board):
+        """Format board for display"""
+        board_str = ""
+        for r in range(len(board)):
+            row_parts = []
+            for c in range(len(board[r])):
+                row_parts.append(f"{r},{c} {board[r][c]}")
+            board_str += " | ".join(row_parts) + "\n"
+        return board_str.strip()
+    
+    def get_mock_llm_move(self, board):
+        """Simulate LLM decision making with simple heuristics"""
+        # Strategy: 
+        # 1. Look for safe cells next to revealed numbers
+        # 2. Flag obvious mines
+        # 3. Open random unrevealed cells as last resort
+        
+        safe_moves = []
+        flag_moves = []
+        random_moves = []
+        
+        for r in range(len(board)):
+            for c in range(len(board[r])):
+                cell = board[r][c]
+                
+                # Skip already processed cells
+                if cell in ["🚩", "💣"] or (r, c) in self.opened_cells:
+                    continue
+                
+                if cell == "🟦":  # Unrevealed cell
+                    # Check if it's next to a revealed number
+                    adjacent_info = self.get_adjacent_info(board, r, c)
+                    
+                    if adjacent_info['safe_indicators'] > 0:
+                        safe_moves.append((r, c))
+                    elif adjacent_info['mine_indicators'] > 0:
+                        flag_moves.append((r, c))
+                    else:
+                        random_moves.append((r, c))
+        
+        # Choose move based on priority
+        if safe_moves:
+            r, c = random.choice(safe_moves)
+            return f"open {r},{c}"
+        elif flag_moves and len(flag_moves) <= 3:  # Don't flag too many
+            r, c = random.choice(flag_moves)
+            return f"flag {r},{c}"
+        elif random_moves:
+            r, c = random.choice(random_moves)
+            return f"open {r},{c}"
+        
+        # Fallback: try any unrevealed cell
+        for r in range(len(board)):
+            for c in range(len(board[r])):
+                if board[r][c] == "🟦":
+                    return f"open {r},{c}"
+        
+        return "open 0,0"  # Last resort
+    
+    def get_adjacent_info(self, board, row, col):
+        """Analyze adjacent cells for decision making"""
+        info = {'safe_indicators': 0, 'mine_indicators': 0}
+        
+        for dr in [-1, 0, 1]:
+            for dc in [-1, 0, 1]:
+                if dr == 0 and dc == 0:
+                    continue
+                nr, nc = row + dr, col + dc
+                if 0 <= nr < len(board) and 0 <= nc < len(board[0]):
+                    cell = board[nr][nc]
+                    
+                    # If adjacent to a revealed number, it might be safe
+                    if cell in ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣"]:
+                        # Simple heuristic: lower numbers are safer
+                        number = int(cell[0])
+                        if number <= 2:
+                            info['safe_indicators'] += 1
+                        elif number >= 6:
+                            info['mine_indicators'] += 1
+                    elif cell == "⬜":  # Adjacent to empty space is usually safe
+                        info['safe_indicators'] += 2
+        
+        return info
+    
+    def parse_coordinates(self, coord_str):
+        """Parse coordinate string like '1,2' into (row, col)"""
+        try:
+            parts = coord_str.strip().split(',')
+            if len(parts) != 2:
+                return None
+            row, col = int(parts[0]), int(parts[1])
+            if 0 <= row <= 8 and 0 <= col <= 8:
+                return row, col
+            return None
+        except ValueError:
+            return None
+    
+    def play(self):
+        """Main game loop for mock LLM player"""
+        if not self.connect():
+            return
+        
+        print(f"Starting mock LLM minesweeper game (simulating model: {self.model_name})")
+        print("=" * 60)
+        
+        # Get initial board
+        response = self.send_request({"action": "get_board"})
+        if not response:
+            print("Failed to get initial board state")
+            return
+        
+        while self.move_count < self.max_moves:
+            board = response["board"]
+            game_over = response.get("game_over", False)
+            won = response.get("won", False)
+            
+            print(f"\nMove #{self.move_count + 1}")
+            print("Current board:")
+            print(self.format_board_for_display(board))
+            
+            if game_over:
+                if won:
+                    print("🎉 MOCK LLM WON THE GAME! 🎉")
+                else:
+                    print("💥 Mock LLM hit a mine and lost!")
+                break
+            
+            # Get move from mock LLM
+            move_str = self.get_mock_llm_move(board)
+            print(f"Mock LLM move: {move_str}")
+            
+            # Parse move
+            if move_str.startswith("open "):
+                action = "open"
+                coord_str = move_str[5:]
+            elif move_str.startswith("flag "):
+                action = "flag"
+                coord_str = move_str[5:]
+            else:
+                print("Invalid move format")
+                break
+            
+            coords = self.parse_coordinates(coord_str)
+            if not coords:
+                print("Invalid coordinates")
+                break
+            
+            row, col = coords
+            print(f"Executing: {action} at ({row},{col})")
+            
+            # Track moves
+            if action == "open":
+                self.opened_cells.add((row, col))
+            elif action == "flag":
+                if (row, col) in self.flagged_cells:
+                    self.flagged_cells.remove((row, col))
+                else:
+                    self.flagged_cells.add((row, col))
+            
+            # Send move to server
+            response = self.send_request({"action": action, "row": row, "col": col})
+            if not response:
+                print("Failed to communicate with server")
+                break
+            
+            if not response.get("success", False):
+                print(f"Server rejected move: {response.get('message', 'Unknown error')}")
+                break
+            
+            self.move_count += 1
+            time.sleep(0.5)  # Small delay to make it easier to follow
+        
+        if self.move_count >= self.max_moves:
+            print(f"Game ended after {self.max_moves} moves (limit reached)")
+        
+        if self.sock:
+            self.sock.close()
+
+def main():
+    parser = argparse.ArgumentParser(description='Mock LLM Minesweeper Client')
+    parser.add_argument('model', help='Model name to simulate (for display purposes)')
+    parser.add_argument('--host', default='localhost', help='Server host (default: localhost)')
+    parser.add_argument('--port', type=int, default=8888, help='Server port (default: 8888)')
+    
+    args = parser.parse_args()
+    
+    client = MockMinesweeperLLMClient(args.model, args.host, args.port)
+    try:
+        client.play()
+    except KeyboardInterrupt:
+        print("\nGame interrupted by user")
+    except Exception as e:
+        print(f"Error: {e}")
+
+if __name__ == "__main__":
+    main()
