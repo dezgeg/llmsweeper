@@ -53,6 +53,18 @@ class MockMinesweeperLLMClient:
             board_str += " | ".join(row_parts) + "\n"
         return board_str.strip()
     
+    def format_board_compact(self, board):
+        """Format board as compact ASCII grid for human readability"""
+        grid_str = "   0 1 2 3 4 5 6 7 8\n"
+        grid_str += "  +-----------------+\n"
+        for r in range(len(board)):
+            grid_str += f"{r} |"
+            for c in range(len(board[r])):
+                grid_str += board[r][c] + " "
+            grid_str += "|\n"
+        grid_str += "  +-----------------+"
+        return grid_str
+    
     def get_mock_llm_move(self, board):
         """Simulate LLM decision making with simple heuristics and reasoning"""
         # Strategy: 
@@ -189,7 +201,9 @@ class MockMinesweeperLLMClient:
             won = response.get("won", False)
             
             print(f"\nMove #{self.move_count + 1}")
-            print("Current board:")
+            print("Current board (compact view):")
+            print(self.format_board_compact(board))
+            print("\nDetailed board:")
             print(self.format_board_for_display(board))
             
             if game_over:
