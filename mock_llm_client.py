@@ -122,7 +122,7 @@ class MockMinesweeperLLMClient:
                             info['safe_indicators'] += 1
                         elif number >= 6:
                             info['mine_indicators'] += 1
-                    elif cell == " ":  # Adjacent to empty space is usually safe
+                    elif cell == "#":  # Adjacent to empty space is usually safe
                         info['safe_indicators'] += 2
         
         return info

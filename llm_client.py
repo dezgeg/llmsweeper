@@ -60,7 +60,7 @@ class MinesweeperLLMClient:
 Board symbols:
 - . = Unrevealed cell
 - F = Flagged cell (you think there's a mine)
-- (space) = Revealed empty cell (0 adjacent mines)
+- # = Revealed empty cell (0 adjacent mines)
 - 1-8 = Revealed numbered cell (shows count of adjacent mines)
 - * = Mine (only visible when game ends)
 
@@ -83,22 +83,67 @@ Be strategic: use numbers to deduce mine locations, flag suspected mines, and op
 Move #{self.move_count + 1}. What's your next move?"""
 
         try:
+            print(f"DEBUG: Calling LLM with model: {self.model_name}")
+            print(f"DEBUG: System prompt length: {len(system_prompt)}")
+            print(f"DEBUG: User prompt length: {len(user_prompt)}")
+            
             response = completion(
                 model=self.model_name,
                 messages=[
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": user_prompt}
-                ],
-                max_tokens=50,
-                temperature=0.1
+                ]
             )
             
-            move = response.choices[0].message.content.strip().lower()
+            print(f"DEBUG: Raw response: {response}")
+            print(f"DEBUG: Response type: {type(response)}")
+            
+            if response is None:
+                print("DEBUG: Response is None!")
+                return None
+                
+            if not hasattr(response, 'choices'):
+                print(f"DEBUG: Response has no 'choices' attribute. Available attributes: {dir(response)}")
+                return None
+                
+            if not response.choices:
+                print("DEBUG: Response.choices is empty!")
+                return None
+                
+            choice = response.choices[0]
+            print(f"DEBUG: First choice: {choice}")
+            print(f"DEBUG: Choice type: {type(choice)}")
+            
+            if not hasattr(choice, 'message'):
+                print(f"DEBUG: Choice has no 'message' attribute. Available attributes: {dir(choice)}")
+                return None
+                
+            message = choice.message
+            print(f"DEBUG: Message: {message}")
+            print(f"DEBUG: Message type: {type(message)}")
+            
+            if not hasattr(message, 'content'):
+                print(f"DEBUG: Message has no 'content' attribute. Available attributes: {dir(message)}")
+                return None
+                
+            content = message.content
+            print(f"DEBUG: Content: {content}")
+            print(f"DEBUG: Content type: {type(content)}")
+            
+            if content is None:
+                print("DEBUG: Content is None!")
+                return None
+            
+            move = content.strip().lower()
             print(f"LLM move: {move}")
             return move
             
         except Exception as e:
             print(f"Error getting LLM response: {e}")
+            print(f"DEBUG: Exception type: {type(e)}")
+            import traceback
+            print(f"DEBUG: Full traceback:")
+            traceback.print_exc()
             return None
     
     def parse_move(self, move_str):
@@ -164,8 +209,21 @@ Move #{self.move_count + 1}. What's your next move?"""
             # Get move from LLM
             move_str = self.get_llm_move(board, response)
             if not move_str:
-                print("Failed to get move from LLM")
-                break
+                print("Failed to get move from LLM, trying fallback...")
+                # Fallback: try to open a random unrevealed cell
+                fallback_moves = []
+                for r in range(len(board)):
+                    for c in range(len(board[r])):
+                        if board[r][c] == ".":
+                            fallback_moves.append(f"open {r},{c}")
+                
+                if fallback_moves:
+                    import random
+                    move_str = random.choice(fallback_moves)
+                    print(f"Using fallback move: {move_str}")
+                else:
+                    print("No fallback moves available")
+                    break
             
             action, coords = self.parse_move(move_str)
             if not action or not coords:

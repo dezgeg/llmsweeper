@@ -109,7 +109,7 @@ class MinesweeperGame:
                 elif self.board[r][c] == -1:
                     row.append("*")
                 elif self.board[r][c] == 0:
-                    row.append(" ")
+                    row.append("#")
                 else:
                     # Numbers 1-8
                     row.append(str(self.board[r][c]))

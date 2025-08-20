@@ -23,7 +23,7 @@ The board is displayed in grid format with coordinates:
 
 - . = Unrevealed cell
 - F = Flagged cell
-- (space) = Revealed empty cell (0 adjacent mines)
+- # = Revealed empty cell (0 adjacent mines)
 - 1-8 = Revealed numbered cells
 - * = Mine (shown when game ends)
 
