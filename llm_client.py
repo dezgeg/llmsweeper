@@ -192,6 +192,14 @@ What's your next move?"""
         except Exception as e:
             print(f"Error getting LLM response: {e}")
             print(f"DEBUG: Exception type: {type(e)}")
+            
+            # Check for common API errors that might be retryable
+            error_str = str(e).lower()
+            if any(keyword in error_str for keyword in ['rate limit', 'timeout', 'connection', 'network', 'temporary']):
+                print("This appears to be a temporary/network issue that may resolve with retry.")
+            elif any(keyword in error_str for keyword in ['api key', 'authentication', 'unauthorized', 'invalid model']):
+                print("This appears to be a configuration issue that won't resolve with retry.")
+            
             import traceback
             print(f"DEBUG: Full traceback:")
             traceback.print_exc()
@@ -302,28 +310,34 @@ What's your next move?"""
                     print("*** LLM hit a mine and lost! ***")
                 break
             
-            # Get move from LLM
-            move_str = self.get_llm_move(board, response)
-            if not move_str:
-                print("Failed to get move from LLM, trying fallback...")
-                # Fallback: try to open a random unrevealed cell
-                fallback_moves = []
-                for r in range(len(board)):
-                    for c in range(len(board[r])):
-                        if board[r][c] == ".":
-                            fallback_moves.append(f"open {r},{c}")
+            # Get move from LLM with retry logic
+            move_str = None
+            max_retries = 10
+            retry_delay = 50  # seconds
+            
+            for attempt in range(max_retries):
+                if attempt > 0:
+                    print(f"\n🔄 Retry attempt {attempt + 1}/{max_retries}")
                 
-                if fallback_moves:
-                    import random
-                    move_str = random.choice(fallback_moves)
-                    print(f"Using fallback move: {move_str}")
-                else:
-                    print("No fallback moves available")
+                move_str = self.get_llm_move(board, response)
+                if move_str:
+                    if attempt > 0:
+                        print(f"✅ LLM call succeeded on attempt {attempt + 1}")
                     break
+                
+                if attempt < max_retries - 1:
+                    print(f"❌ LLM call failed (attempt {attempt + 1}/{max_retries})")
+                    print(f"⏳ Waiting {retry_delay} seconds before retry...")
+                    time.sleep(retry_delay)
+                else:
+                    print(f"❌ LLM call failed after {max_retries} attempts. Ending game.")
+                    print("💡 Check your API keys, model name, and network connection.")
+                    return
             
             action, coords = self.parse_move(move_str)
             if not action or not coords:
                 print(f"Invalid move format from LLM: {move_str}")
+                print("This indicates a parsing issue, not an LLM failure. Ending game.")
                 break
             
             row, col = coords
